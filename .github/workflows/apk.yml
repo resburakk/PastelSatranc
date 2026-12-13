@@ -1,0 +1,67 @@
+name: APK Derle
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle kur
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: APK derle
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: APK dosyasını adlandır
+        run: cp app/build/outputs/apk/release/app-release.apk PastelSatranc.apk
+
+      - name: APK'yı yükle (Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: PastelSatranc-apk
+          path: PastelSatranc.apk
+
+      - name: Sürüm olarak yayınla (telefondan kolay indirme)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Pastel Satranç v1.0.${{ github.run_number }}
+          files: PastelSatranc.apk
+
+  online-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle kur
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Gerçek Firebase ile online testi
+        run: |
+          chmod +x gradlew
+          ./gradlew testReleaseUnitTest --no-daemon --info | grep -E "FirebaseOnlineTest|PASSED|FAILED|tests completed" || true
+          ./gradlew testReleaseUnitTest --no-daemon
