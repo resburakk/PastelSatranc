@@ -1,4 +1,4 @@
-name: APK Derle
+name: APK ve AAB Derle
 
 on:
   push:
@@ -24,26 +24,48 @@ jobs:
       - name: Gradle kur
         uses: gradle/actions/setup-gradle@v4
 
-      - name: APK derle
+      - name: APK derle (telefon için)
+        env:
+          VERSION_CODE: ${{ github.run_number }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk PastelSatranc.apk
 
-      - name: APK dosyasını adlandır
-        run: cp app/build/outputs/apk/release/app-release.apk PastelSatranc.apk
+      - name: Google Play için AAB derle
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning::KEYSTORE_B64 / KEYSTORE_PASSWORD secret'ları eklenmemiş. AAB atlandı, yalnızca APK derlendi."
+            exit 0
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.p12"
+          export UPLOAD_KEYSTORE_FILE="$RUNNER_TEMP/upload.p12"
+          ./gradlew bundleRelease -PplayUpload --no-daemon
+          cp app/build/outputs/bundle/release/app-release.aab PastelSatranc.aab
+          rm -f "$RUNNER_TEMP/upload.p12"
 
-      - name: APK'yı yükle (Actions)
+      - name: Dosyaları yükle (Actions)
         uses: actions/upload-artifact@v4
         with:
-          name: PastelSatranc-apk
-          path: PastelSatranc.apk
+          name: PastelSatranc
+          path: |
+            PastelSatranc.apk
+            PastelSatranc.aab
+          if-no-files-found: warn
 
       - name: Sürüm olarak yayınla (telefondan kolay indirme)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: Pastel Satranç v1.0.${{ github.run_number }}
-          files: PastelSatranc.apk
+          name: Pastel Satranç v1.0.${{ github.run_number }} (sürüm kodu ${{ github.run_number }})
+          files: |
+            PastelSatranc.apk
+            PastelSatranc.aab
+          fail_on_unmatched_files: false
 
   online-test:
     runs-on: ubuntu-latest

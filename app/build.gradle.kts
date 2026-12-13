@@ -5,22 +5,39 @@ plugins {
 
 android {
     namespace = "com.pastelsatranc.oyun"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.pastelsatranc.oyun"
         minSdk = 33          // Android 13 ve üzeri
-        targetSdk = 35
-        versionCode = 1
+        targetSdk = 36          // Google Play: yeni uygulamalar Android 16 (API 36) hedeflemeli
+        // Play her yüklemede daha büyük bir sürüm kodu ister: GitHub derlemesi bunu otomatik artırır.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = "1.0"
+    }
+
+    // Google Play yükleme anahtarı (GitHub Secrets'tan gelir: KEYSTORE_B64, KEYSTORE_PASSWORD).
+    val uploadStore = System.getenv("UPLOAD_KEYSTORE_FILE")
+    val playUpload = project.hasProperty("playUpload") && uploadStore != null
+    signingConfigs {
+        if (playUpload) {
+            create("upload") {
+                storeFile = file(uploadStore!!)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = "upload"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Kişisel kurulum için: release APK hata ayıklama anahtarıyla imzalanır,
-            // böylece doğrudan telefona yüklenebilir.
-            signingConfig = signingConfigs.getByName("debug")
+            // Play'e gidecek .aab yükleme anahtarıyla imzalanır.
+            // Telefona kurulan APK ise eskisi gibi hata ayıklama anahtarıyla imzalanır,
+            // böylece mevcut kurulumun üstüne güncellenebilir.
+            signingConfig = if (playUpload) signingConfigs.getByName("upload")
+                            else signingConfigs.getByName("debug")
         }
     }
 
